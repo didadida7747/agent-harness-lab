@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Secrets & local env
+.env
+.env.*
+!.env.example
+
+# Runtime recordings, sandboxes & feedback (may contain local absolute paths)
+runs/*.jsonl
+runs/run_*/
+runs/feedback/
+runs/index.json
+workspace/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

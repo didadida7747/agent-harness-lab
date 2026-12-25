@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent 引擎可视化实验室 · agent-harness-lab</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+<header>
+  <div class="brand">⚙️ Agent 引擎可视化实验室
+    <small>打开引擎盖看 agent 怎么跑 —— 主循环 · 权限门 · 钩子 · 上下文压缩 · 多智能体 · MCP</small>
+  </div>
+  <div class="cfg">
+    <select id="scenario" title="场景"></select>
+    <select id="mode" title="权限模式">
+      <option value="auto">auto · 危险外全放行</option>
+      <option value="default">default · 人工审批</option>
+      <option value="yolo">yolo · 全放行</option>
+    </select>
+    <select id="llm" title="模型">
+      <option value="mock">Mock 剧本（无需 API）</option>
+      <option value="api">OpenAI 兼容 API</option>
+    </select>
+    <span class="apifields" id="apifields">
+      <input type="text" id="baseUrl" placeholder="base_url" style="width:190px" value="https://api.deepseek.com/v1">
+      <input type="password" id="apiKey" placeholder="key" style="width:130px">
+      <input type="text" id="model" placeholder="model" style="width:120px" value="deepseek-chat">
+    </span>
+    <label class="chk"><input type="checkbox" id="compactDemo">压缩演示</label>
+    <label class="chk"><input type="checkbox" id="pacing" checked>慢速演示</label>
+    <button class="primary" id="btnStart">▶ 开始运行</button>
+    <button class="danger" id="btnStop" disabled>停止</button>
+  </div>
+</header>
+
+<div class="subbar">
+  <span><span class="dot" id="statusDot"></span><span id="statusText">待命</span></span>
+  <span class="chip on" data-view="graph" title="动效星图：agent 是会动的节点，工具调用是飞出的粒子（默认视图）">动效</span>
+  <span class="chip" data-view="spiral" title="螺旋时间轴：每一圈 = 主循环一轮，半径 = 时间推进，子代理是卫星小螺旋">螺旋</span>
+  <span class="chip" data-view="lanes" title="纵向泳道：每个 agent 一列，事件卡片流">泳道</span>
+  <span class="chip" data-view="waterfall" title="横向瀑布：时间轴 + 工具 span 条（Langfuse 风）">瀑布</span>
+  <select id="historySel" title="历史运行"><option value="">—— 历史运行 ——</option></select>
+  <button id="btnReplay" disabled title="按事件间隔节奏重放">▶ 回放</button>
+  <button id="btnFollow" disabled title="对进行中的运行重新挂上直播">🔗 跟随</button>
+  <button id="btnPause" disabled>⏸ 暂停</button>
+  <select id="speed"><option value="1">1×</option><option value="2" selected>2×</option><option value="4">4×</option></select>
+  <input type="range" id="seek" min="0" max="0" value="0" title="回放进度：拖动跳转到任意时刻" style="display:none">
+  <button id="btnExport" disabled title="把本次轨迹导出为 Markdown 报告">⬇ 导出报告</button>
+  <button id="btnMcp" title="MCP 工具台：绕过 agent 直接调试资料库 MCP 工具">🧪 MCP 台</button>
+  <button id="btnClear">清空画布</button>
+  <div class="kpis">
+    <span>agents <b id="kAgents">0</b></span>
+    <span>events <b id="kEvents">0</b></span>
+    <span>工具 <b id="kCalls">0</b></span>
+    <span>拦截 <b id="kDenies" class="warn">0</b></span>
+    <span>压缩 <b id="kCompacts">0</b></span>
+    <span>tok峰值 <b id="kTok">0</b></span>
+    <span>耗时 <b id="kElapsed">0.0s</b></span>
+  </div>
+</div>
+
+<div class="filters" id="filters"></div>
+
+<div id="lanes"><div class="empty-tip">配置好后点「▶ 开始运行」——默认「动效星图」视图：agent 是会动的节点，工具调用是飞出的粒子。「螺旋」「泳道」「瀑布」是另外三种渲染同一事件流的方式。</div></div>
+
+<div id="narration"><span id="narrText">—— 实时解说将在这里滚动 ——</span></div>
+
+<div id="approvals"></div>
+
+<div id="mcpPanel">
+  <h4>🧪 MCP 工具台 <span id="btnMcpClose" class="panel-close">✕</span></h4>
+  <div class="row">
+    <select id="mcpTool" style="flex:1"></select>
+    <button id="btnMcpRun">调用</button>
+  </div>
+  <textarea id="mcpArgs">{}</textarea>
+  <div class="mcp-hint">直接走真实 MCP JSON-RPC（initialize → tools/call），不经过 agent——用于调试资料库工具。</div>
+  <div class="lbl mcp-lbl">结果</div>
+  <pre id="mcpResult">（尚未调用）</pre>
+</div>
+
+<div id="final">
+  <h4>🏁 运行结束 · 最终回答</h4>
+  <p id="finalText"></p>
+  <div id="finalInsights" style="display:none"></div>
+  <div id="finalHealth" style="display:none"></div>
+  <div class="rate" id="rateBox" style="display:none">
+    <button class="btn-rate" id="rateUp" title="验收通过">👍</button>
+    <button class="btn-rate" id="rateDown" title="验收不通过">👎</button>
+    <input type="text" id="rateNote" placeholder="验收备注（写入 runs/feedback，作为归档依据）">
+    <button id="btnRateSubmit">提交</button>
+  </div>
+</div>
+
+<div id="wsPanel">
+  <h4>📦 workspace 产物 <span id="btnWsRefresh">刷新</span></h4>
+  <div id="wsList"><div class="empty">运行结束后展示沙箱落盘的文件</div></div>
+</div>
+
+<div id="drawer">
+  <span class="x" id="btnDrawerClose">✕</span>
+  <h3 id="dTitle"></h3>
+  <div id="dBody"></div>
+</div>
+
+<footer>
+  <div class="legend" id="legend"></div>
+  <div id="mapNotes"></div>
+</footer>
+
+<script type="module" src="/js/main.js"></script>
+</body>
+</html>

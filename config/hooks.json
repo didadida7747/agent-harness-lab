@@ -1,0 +1,24 @@
+{
+  "hooks": {
+    "Stop": {
+      "enabled": true,
+      "use": ["stop_gate_report_exists"]
+    },
+    "SubagentStop": {
+      "enabled": true,
+      "use": ["subagent_format_gate"]
+    },
+    "PreCompact": {
+      "enabled": true,
+      "use": ["precompact_pin_decisions"]
+    },
+    "PreToolUse": {
+      "enabled": true,
+      "use": ["protect_ideas_md"]
+    },
+    "PostToolUse": {
+      "enabled": true,
+      "use": ["write_check"]
+    }
+  }
+}
